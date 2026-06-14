@@ -1,0 +1,4 @@
+archive/
+crawl.db
+__pycache__/
+.venv/
