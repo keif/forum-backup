@@ -4,6 +4,8 @@ from typing import Optional
 
 class State:
     def __init__(self, db_path: str):
+        # check_same_thread=False is safe here: all callers run on the asyncio
+        # event loop thread. Do not pass this connection to a thread pool executor.
         self._conn = sqlite3.connect(db_path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA journal_mode=WAL")
@@ -34,8 +36,8 @@ class State:
             "INSERT OR IGNORE INTO urls (url, type, priority) VALUES (?, ?, ?)",
             (url, type_, priority),
         )
-        self._conn.commit()
         changed = self._conn.execute("SELECT changes()").fetchone()[0]
+        self._conn.commit()
         return changed > 0
 
     def next_pending(self) -> Optional[sqlite3.Row]:
@@ -108,3 +110,12 @@ class State:
                ORDER BY status, type"""
         ).fetchall()
         return [dict(r) for r in rows]
+
+    def close(self) -> None:
+        self._conn.close()
+
+    def __enter__(self) -> "State":
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
