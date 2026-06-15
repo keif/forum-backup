@@ -1,6 +1,5 @@
 import asyncio
 import time
-import pytest
 from crawler.rate_limiter import RateLimiter
 
 
@@ -17,7 +16,7 @@ async def test_rate_limits_beyond_burst():
     await limiter.acquire()  # consume the burst
     start = time.monotonic()
     await limiter.acquire()  # must wait ~100ms
-    assert time.monotonic() - start >= 0.08
+    assert 0.08 <= time.monotonic() - start < 0.2
 
 
 async def test_rate_limiter_is_reusable():
