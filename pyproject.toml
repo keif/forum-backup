@@ -3,7 +3,7 @@ name = "forum-backup"
 version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
-    "httpx>=0.27.0",
+    "httpx[asyncio]>=0.27.0",
     "beautifulsoup4>=4.12.0",
     "lxml>=5.2.0",
     "click>=8.1.0",
@@ -12,7 +12,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0.0",
-    "pytest-asyncio>=0.23.0",
+    "pytest-asyncio>=0.23.0,<2.0.0",
     "respx>=0.21.0",
 ]
 
