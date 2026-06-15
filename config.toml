@@ -1,0 +1,11 @@
+[crawler]
+target_url = "https://forums.rpgmakerweb.com/"
+requests_per_second = 2.0
+jitter = 0.3
+concurrency = 3
+max_retries = 5
+timeout = 30
+
+[storage]
+archive_dir = "./archive"
+db_path = "./crawl.db"
