@@ -33,25 +33,25 @@ THREAD2_HTML = b"<html><body><p>Another thread</p></body></html>"
 IMAGE_BYTES = b"\x89PNG\r\n"
 
 
-@respx.mock
-async def test_full_crawl_pipeline(tmp_path):
-    respx.get(f"{BASE}/").mock(return_value=httpx.Response(200, content=INDEX_HTML))
-    respx.get(f"{BASE}/forums/rpg-maker-mv.5/").mock(
+@respx.mock()
+async def test_full_crawl_pipeline(tmp_path, respx_mock):
+    respx_mock.get(f"{BASE}/").mock(return_value=httpx.Response(200, content=INDEX_HTML))
+    respx_mock.get(f"{BASE}/forums/rpg-maker-mv.5/").mock(
         return_value=httpx.Response(200, content=CATEGORY_HTML)
     )
-    respx.get(f"{BASE}/forums/rpg-maker-mv.5/page-2").mock(
+    respx_mock.get(f"{BASE}/forums/rpg-maker-mv.5/page-2").mock(
         return_value=httpx.Response(200, content=CATEGORY_PAGE2_HTML)
     )
-    respx.get(f"{BASE}/threads/great-game.100/").mock(
+    respx_mock.get(f"{BASE}/threads/great-game.100/").mock(
         return_value=httpx.Response(200, content=THREAD_HTML)
     )
-    respx.get(f"{BASE}/threads/another-game.101/").mock(
+    respx_mock.get(f"{BASE}/threads/another-game.101/").mock(
         return_value=httpx.Response(200, content=THREAD2_HTML)
     )
-    respx.get(f"{BASE}/data/attachments/1/banner.png").mock(
+    respx_mock.get(f"{BASE}/data/attachments/1/banner.png").mock(
         return_value=httpx.Response(200, content=IMAGE_BYTES)
     )
-    respx.get(f"{BASE}/members/alice.1/").mock(
+    respx_mock.get(f"{BASE}/members/alice.1/").mock(
         return_value=httpx.Response(200, content=b"<html></html>")
     )
 
