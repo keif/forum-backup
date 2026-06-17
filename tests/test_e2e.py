@@ -1,8 +1,6 @@
-import asyncio
 import pytest
 import respx
 import httpx
-from pathlib import Path
 from crawler.engine import Engine
 from crawler.state import State
 from crawler.rate_limiter import RateLimiter
@@ -59,26 +57,30 @@ async def test_full_crawl_pipeline(tmp_path):
 
     archive_dir = tmp_path / "archive"
     archive_dir.mkdir()
-    state = State(str(tmp_path / "crawl.db"))
-    state.enqueue(f"{BASE}/", "index", 1)
 
-    config = {
-        "concurrency": 2,
-        "requests_per_second": 1000.0,
-        "jitter": 0.0,
-        "max_retries": 3,
-        "timeout": 5,
-    }
-    engine = Engine(config, state, archive_dir, RateLimiter(rate=1000.0, burst=5.0))
-    await engine.run()
+    with State(str(tmp_path / "crawl.db")) as state:
+        state.enqueue(f"{BASE}/", "index", 1)
 
-    assert (archive_dir / "html" / "index.html").exists()
-    assert (archive_dir / "html" / "forums" / "rpg-maker-mv.5" / "index.html").exists()
-    assert (archive_dir / "html" / "forums" / "rpg-maker-mv.5" / "page-2.html").exists()
-    assert (archive_dir / "html" / "threads" / "great-game.100" / "index.html").exists()
-    assert (archive_dir / "html" / "threads" / "another-game.101" / "index.html").exists()
-    assert (archive_dir / "assets" / "data" / "attachments" / "1" / "banner.png").exists()
+        config = {
+            "concurrency": 2,
+            "requests_per_second": 1000.0,
+            "jitter": 0.0,
+            "max_retries": 3,
+            "timeout": 5,
+        }
+        engine = Engine(config, state, archive_dir, RateLimiter(rate=1000.0, burst=5.0))
+        await engine.run()
 
-    counts = state.get_counts()
-    failed = sum(r["n"] for r in counts if r["status"] == "failed")
-    assert failed == 0
+        assert (archive_dir / "html" / "index.html").exists()
+        assert (archive_dir / "html" / "forums" / "rpg-maker-mv.5" / "index.html").exists()
+        assert (archive_dir / "html" / "forums" / "rpg-maker-mv.5" / "page-2.html").exists()
+        assert (archive_dir / "html" / "threads" / "great-game.100" / "index.html").exists()
+        assert (archive_dir / "html" / "threads" / "another-game.101" / "index.html").exists()
+        assert (archive_dir / "assets" / "data" / "attachments" / "1" / "banner.png").exists()
+        assert (archive_dir / "html" / "members" / "alice.1" / "index.html").exists()
+
+        counts = state.get_counts()
+        done = sum(r["n"] for r in counts if r["status"] == "done")
+        failed = sum(r["n"] for r in counts if r["status"] == "failed")
+        assert failed == 0
+        assert done == 7  # index + category + category_page2 + thread1 + thread2 + image + member
