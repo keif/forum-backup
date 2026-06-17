@@ -24,6 +24,8 @@ def _classify_path(path: str) -> tuple[str, int] | None:
         for p in ("/attachments/", "/data/", "/styles/", "/proxy/")
     ):
         return ("asset", _PRIORITY["asset"])
+    # Paths not matching any known XenForo route (e.g. /pages/, /watched/) are
+    # intentionally dropped — they're outside the scope of this content backup.
     return None
 
 
@@ -37,6 +39,8 @@ def extract_links(
 
     for tag in soup.find_all("a", href=True):
         href = tag["href"]
+        if not href.strip():
+            continue
         if href.startswith("#"):
             continue
         url = urljoin(base_url, href)
@@ -54,7 +58,9 @@ def extract_links(
             results.append((clean, *classification))
 
     for tag in soup.find_all(["img", "source"], src=True):
-        url = urljoin(base_url, tag["src"])
+        raw = urljoin(base_url, tag["src"])
+        parsed_img = urlparse(raw)
+        url = parsed_img._replace(fragment="", query="").geturl()
         if url in seen:
             continue
         seen.add(url)

@@ -75,3 +75,17 @@ def test_priority_ordering():
     assert by_type["category"] < by_type["thread"]
     assert by_type["thread"] < by_type["asset"]
     assert by_type["asset"] < by_type["member"]
+
+
+def test_empty_href_not_enqueued():
+    html = b'<html><body><a href="">Home</a></body></html>'
+    links = extract_links(html, BASE)
+    index_links = [u for u, t, _ in links if t == "index"]
+    assert len(index_links) == 0
+
+
+def test_source_tag_extracted_as_asset():
+    html = b'<html><body><picture><source src="/data/img@2x.png"></picture></body></html>'
+    links = extract_links(html, BASE)
+    assets = [(u, t, p) for u, t, p in links if t == "asset"]
+    assert any("img@2x.png" in u for u, _, _ in assets)
