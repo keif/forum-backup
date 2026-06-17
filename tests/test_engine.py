@@ -89,3 +89,52 @@ async def test_in_progress_reset_on_start(state, archive_dir):
     await engine.run()
     counts = state.get_counts()
     assert any(r["status"] == "done" for r in counts)
+
+
+@respx.mock
+async def test_500_retries_and_eventually_succeeds(state, archive_dir):
+    respx.get(f"{BASE}/").mock(
+        side_effect=[
+            httpx.Response(500),
+            httpx.Response(200, content=b"<html></html>"),
+        ]
+    )
+    limiter = RateLimiter(rate=1000.0, burst=10.0)
+    config = {**FAST_CONFIG, "max_retries": 3}
+    engine = Engine(config, state, archive_dir, limiter)
+    await engine.run()
+    counts = state.get_counts()
+    assert any(r["status"] == "done" for r in counts)
+
+
+@respx.mock
+async def test_5xx_exhausts_retries_marks_failed(state, archive_dir):
+    respx.get(f"{BASE}/").mock(return_value=httpx.Response(503))
+    limiter = RateLimiter(rate=1000.0, burst=10.0)
+    config = {**FAST_CONFIG, "max_retries": 2}
+    engine = Engine(config, state, archive_dir, limiter)
+    await engine.run()
+    counts = state.get_counts()
+    assert any(r["status"] == "failed" for r in counts)
+
+
+@respx.mock
+async def test_429_does_not_consume_retry_budget(state, archive_dir):
+    respx.get(f"{BASE}/").mock(
+        side_effect=[
+            httpx.Response(429),
+            httpx.Response(429),
+            httpx.Response(200, content=b"<html></html>"),
+        ]
+    )
+    limiter = RateLimiter(rate=1000.0, burst=10.0)
+    config = {**FAST_CONFIG, "max_retries": 2}
+
+    # Patch asyncio.sleep to avoid 60s waits in tests
+    import unittest.mock
+    with unittest.mock.patch("crawler.engine.asyncio.sleep", return_value=None):
+        engine = Engine(config, state, archive_dir, limiter)
+        await engine.run()
+
+    counts = state.get_counts()
+    assert any(r["status"] == "done" for r in counts)

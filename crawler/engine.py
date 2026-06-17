@@ -45,7 +45,7 @@ class Engine:
                 if not tasks:
                     break
 
-                await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+                await asyncio.wait(set(tasks), return_when=asyncio.FIRST_COMPLETED)
 
     async def _process(self, client: httpx.AsyncClient, row: dict) -> None:
         url = row["url"]
@@ -54,9 +54,10 @@ class Engine:
         await self._rate_limiter.acquire()
         jitter = self._config["jitter"]
         if jitter > 0:
-            await asyncio.sleep(random.uniform(-jitter, jitter))
+            await asyncio.sleep(random.uniform(0, jitter))
 
-        for attempt in range(self._config["max_retries"]):
+        attempt = 0
+        while attempt < self._config["max_retries"]:
             try:
                 response = await client.get(url)
 
@@ -66,10 +67,13 @@ class Engine:
 
                 if response.status_code == 429:
                     await asyncio.sleep(60)
-                    continue
+                    await self._rate_limiter.acquire()
+                    continue  # does NOT increment attempt
 
                 if response.status_code >= 500:
-                    await asyncio.sleep(2**attempt)
+                    if attempt < self._config["max_retries"] - 1:
+                        await asyncio.sleep(2**attempt)
+                    attempt += 1
                     continue
 
                 file_path = url_to_file_path(url, is_asset=is_asset)
@@ -88,6 +92,7 @@ class Engine:
                     self._state.mark_failed(url, "timeout")
                     return
                 await asyncio.sleep(2**attempt)
+                attempt += 1
 
             except Exception as exc:
                 self._state.mark_failed(url, str(exc))
