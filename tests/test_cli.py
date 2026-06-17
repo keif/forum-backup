@@ -1,6 +1,6 @@
 import pytest
 from click.testing import CliRunner
-from unittest.mock import patch, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 from main import cli
 
 
@@ -46,3 +46,14 @@ def test_skip_members_succeeds(runner, config_file):
     result = runner.invoke(cli, ["--config", config_file, "crawl", "skip-members"])
     assert result.exit_code == 0
     assert "skipped" in result.output
+
+
+def test_start_seeds_and_runs(runner, config_file):
+    with patch("main.Engine") as MockEngine:
+        mock_engine = MagicMock()
+        mock_engine.run = AsyncMock(return_value=None)
+        MockEngine.return_value = mock_engine
+        result = runner.invoke(cli, ["--config", config_file, "crawl", "start"])
+    assert result.exit_code == 0
+    assert "Seeded queue" in result.output
+    assert "Crawl complete" in result.output
